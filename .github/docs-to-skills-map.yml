@@ -1,0 +1,19 @@
+# Maps documentation source files to their copies embedded inside APM skill
+# packages. When the workflow `sync-doc-skills.yml` runs, it compares each
+# `from` file against its `to` file and, if they differ, overwrites `to`
+# with the current content of `from`.
+#
+# Add one entry per doc <-> skill copy that needs to stay in sync. Paths are
+# relative to the repository root.
+#
+# Example (qubership-mistral): the troubleshooting guide in custom_doc/ is
+# duplicated inside the troubleshoot-qubership-mistral APM package so the
+# agent skill can reference it offline. Keep both in sync here.
+mappings:
+  - from: custom_doc/troubleshooting.md
+    to: agent-packages/troubleshoot-qubership-mistral/.apm/skills/troubleshoot-qubership-mistral/references/troubleshooting.md
+
+# To onboard another component/skill in this same repo, just add another
+# entry, e.g.:
+#   - from: custom_doc/installation.md
+#     to: agent-packages/install-qubership-mistral/.apm/skills/install-qubership-mistral/references/installation.md

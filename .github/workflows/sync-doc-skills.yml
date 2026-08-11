@@ -1,0 +1,73 @@
+name: Sync docs into APM skill packages
+
+# Keeps the copies of documentation files that live inside APM skill
+# packages (agent-packages/**/.apm/skills/**) in sync with their source
+# files (e.g. custom_doc/troubleshooting.md). Runs on every push to the
+# default branch that touches a source doc, diffs each pair defined in
+# .github/docs-to-skills-map.yml, and — if anything changed — opens a PR
+# with auto-merge enabled so the sync lands without manual steps.
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - "custom_doc/**"
+      - ".github/docs-to-skills-map.yml"
+  workflow_dispatch: {} # allow a manual run, e.g. to backfill after onboarding a new mapping
+
+permissions: {}
+
+concurrency:
+  group: sync-doc-skills-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    permissions:
+      contents: write
+      pull-requests: write
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Install dependencies
+        run: pip install --quiet pyyaml
+
+      - name: Sync mapped files
+        id: sync
+        run: python .github/scripts/sync_doc_skills.py
+
+      - name: Create pull request
+        if: steps.sync.outputs.changed == 'true'
+        id: cpr
+        uses: peter-evans/create-pull-request@v6
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "chore: sync documentation into APM skill packages"
+          branch: sync/doc-skills
+          delete-branch: true
+          title: "chore: sync documentation into APM skill packages"
+          body: |
+            Automated sync of documentation files into their APM skill package copies.
+
+            Updated files:
+            ${{ steps.sync.outputs.summary }}
+
+            Source of truth: `.github/docs-to-skills-map.yml`
+          labels: |
+            automated
+            documentation
+
+      - name: Enable auto-merge
+        if: steps.sync.outputs.changed == 'true' && steps.cpr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh pr merge --auto --squash "${{ steps.cpr.outputs.pull-request-number }}" \
+            --repo "${{ github.repository }}"
