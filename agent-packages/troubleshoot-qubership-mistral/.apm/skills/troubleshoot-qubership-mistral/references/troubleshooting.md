@@ -1,3 +1,5 @@
+# Troubleshooting
+
 Topics covered in this section are as follows:
 
 * [Mistral Workflow has Error Status](#mistral-workflow-has-error-status)
@@ -9,23 +11,25 @@ Topics covered in this section are as follows:
 * [RabbitMQ Collects a Lot of Messages](#rabbitmq-collects-a-lot-of-messages)
 * [Mistral Cannot Deploy Because of Active Connections to DB](#mistral-cannot-deploy-because-of-active-connections-to-db)
 * [How to Clean Mistral Database](#how-to-clean-mistral-database)
+* [Monitoring Alarms Description](#monitoring-alarms-description)
 
-# Mistral Workflow has Error Status
+## Mistral Workflow has Error Status
 
 If the Mistral workflow has the "error" status, you can find the _output_ or _state_info_ in a Mistral entity as follows:
 
-* Execution: ```http://_mistral_url_/v2/executions/_execution_id_```
-* Task: ```http://_mistral_url_/v2/executions/_execution_id_/tasks```
-* Action: ```http://_mistral_url_/v2/action_executions/_action_id_```
+* Execution: `http://_mistral_url_/v2/executions/_execution_id_`
+* Task: `http://_mistral_url_/v2/executions/_execution_id_/tasks`
+* Action: `http://_mistral_url_/v2/action_executions/_action_id_`
 
-# Mistral API is Not Responding
+## Mistral API is Not Responding
 
 If the Mistral API service is not responding, or the response takes a long time, it is due to a lack of resources.
 
 To address this problem, perform the following steps:
 
 1. Navigate through the Mistral API deployment config to the **Logs** tab or Kibana.
-1. If there is a line "Child _XXX_ killed by signal 9" in the logs, you have to increase the main memory or limit the number of requested objects.
+2. If there is a line "Child _XXX_ killed by signal 9" in the logs, you have to increase the main memory or limit the number of requested objects.
+
 The following table shows the approximate memory overhead numbers for **/v2/workflows**. It is calculated on a local DEV environment:
 
 |Number of Requested Objects|Approximate Memory Overhead, Mb|
@@ -37,28 +41,28 @@ The following table shows the approximate memory overhead numbers for **/v2/work
 |7000|70|
 |10000|100|
 
-# Execution of Workflow is Stuck
+## Execution of Workflow is Stuck
 
 To address this problem, perform the following steps:
 
 1. Navigate through the Mistral Engine and Executor deployment config to the **Logs** tab or Graylog.
-1. If there is a line "Killed by" in logs, you need to increase the main memory.
-1. If any Mistral pod was recently redeployed, it could be the cause.
+2. If there is a line "Killed by" in logs, you need to increase the main memory.
+3. If any Mistral pod was recently redeployed, it could be the cause.
 
-# Mistral Service was not Deployed
+## Mistral Service was not Deployed
 
 To address this problem, perform the following steps:
 
 1. Navigate through the Mistral service deployment config to the **Logs** tab or Graylog.
-1. If there is a problem with the PostgreSQL and RabbitMQ connection, check these services.
+2. If there is a problem with the PostgreSQL and RabbitMQ connection, check these services.
 
-# Request on Execution Creation is Stuck
+## Request on Execution Creation is Stuck
 
-## Problem
+### Problem
 
 The HTTP request when creating an execution or action is stuck or failed by timeout.
 
-## Solution
+### Solution
 
 Check a Mistral RabbitMQ host.
 
@@ -88,9 +92,9 @@ $ mistral run-action std.noop
 {"result": null}
 ```
 
-# Different IDP Tenants
+## Different IDP Tenants
 
-## Problem
+### Problem
 
 You can observe the following problems:
 
@@ -98,7 +102,7 @@ You can observe the following problems:
 * The message `ERROR oslo_messaging.rpc.server DBEntityNotFoundError: Workflow not found [workflow_identifier=
 some_workflow, namespace=]` appears in the logs during an execution creation.
 
-## Solution
+### Solution
 
 First of all, you must make sure that the problematic entities are actually present in the databases table.
 
@@ -137,21 +141,21 @@ If `project_id` differs from `tenant-id`, then there are two possible situations
 * The Mistral entity was created using one `tenant-id`, but you get the entity using another `tenant-id`.
 * The Mistral entity was created when Mistral security turned off, and you try to get the entity after security is turned on.
 
-When Mistral security is switched on using the `AUTH_ENABLE=True` parameter, Mistral enables multitenancy. It is the reason 
+When Mistral security is switched on using the `AUTH_ENABLE=True` parameter, Mistral enables multitenancy. It is the reason
 why you cannot access the specific Mistral entities using the different tenants.
 
-# RabbitMQ Collects a Lot of Messages
+## RabbitMQ Collects a Lot of Messages
 
-## Problem
+### Problem
 
 If some Mistral service is down, RabbitMQ collects messages for this service until it is up again.
 This huge message flow could kill the Mistral service because of resources limits.
 
-## Solution
+### Solution
 
 To solve this problem, you can either clear this message queue, or limit the message count that the Mistral service can handle at one time.
 
-### Clearing RabbitMQ Queue
+#### Clearing RabbitMQ Queue
 
 The following steps should be done in the RabbitMQ pod:
 
@@ -162,7 +166,7 @@ You can check this on the RabbitMQ's user interface in the **Channels** tab:
 ![Channels List](/custom_doc/img/rabbitmq_channels.png)
 
 * If you have some, you need to close the connection associated with this channel, so all unacked messages will be returned to the queue.
-* Check the name of the channel with these unacked messages through RabbitMQ's user interface:  
+* Check the name of the channel with these unacked messages through RabbitMQ's user interface:
 
 ![Channel](/custom_doc/img/rabbitmq_channel.png)
 
@@ -176,7 +180,7 @@ You can check this on the RabbitMQ's user interface in the **Channels** tab:
 
 Second, remove all the messages from your queues with lots of messages:
 
-* Check the name of the queue that collects a lot of messages in RabbitMQ's UI in the **Queues** tab:  
+* Check the name of the queue that collects a lot of messages in RabbitMQ's UI in the **Queues** tab:
 
 ![Queues List](/custom_doc/img/rabbitmq_queues.png)
 
@@ -188,56 +192,56 @@ Second, remove all the messages from your queues with lots of messages:
 
 ![After Purge](/custom_doc/img/rabbitmq_after_purge.png)
 
-### Limit Message Count
+#### Limit Message Count
 
-To limit the message count Mistral can handle at one time, you need to deploy the Mistral service with this custom-config:  
+To limit the message count Mistral can handle at one time, you need to deploy the Mistral service with this custom-config:
 
-```
+```ini
 [oslo_messaging_rabbit]
 rabbit_qos_prefetch_count = 20
 ```
 
-There is no common way to choose the correct value of this parameter, but you should keep in mind your resource limitations, 
+There is no common way to choose the correct value of this parameter, but you should keep in mind your resource limitations,
 message size, message count, and current load to your service.
 
-# Mistral Cannot Deploy Because of Active Connections to DB
+## Mistral Cannot Deploy Because of Active Connections to DB
 
-## Problem
+### Problem
 
 If someone else is using Mistral's database while you are deploying it with the `clean` flag, this deploy will fail.
 
-## Solution
+### Solution
 
 In this case, you can view the active connections in the deploy logs.
 
 *Example of logs:*
 
-```
+```text
 2018-11-29 14:29:06.669 17779 INFO mistral.nc_upgrade [-] Try to drop 'postgres' database
 2018-11-29 14:29:06.675 17779 INFO mistral.nc_upgrade [-] There are active connections to this database.
 2018-11-29 14:29:06.676 17779 INFO mistral.nc_upgrade [-] PID: 13727; User: postgres (127.0.0.1:52230); Connected: 2018-11-29 11:27:42.638437+00:00
 2018-11-29 14:29:06.676 17779 INFO mistral.nc_upgrade [-] PID: 13728; User: postgres (127.0.0.1:52232); Connected: 2018-11-29 11:27:42.651267+00:00
 2018-11-29 14:29:06.676 17779 INFO mistral.nc_upgrade [-] PID: 13732; User: postgres (127.0.0.1:52236); Connected: 2018-11-29 11:29:06.670453+00:00
-
 ```
 
-To resolve the problem, perfrom the following steps:
+To resolve the problem, perform the following steps:
 
-1. Check who is connected to the database right now. 
+1. Check who is connected to the database right now.
 2. Make sure that you still want to clean this database.
-3. To prevent the reconnects after dropping them down, use:   
-`UPDATE pg_database SET datallowconn = false WHERE datname = 'DB_NAME';`
-4. To drop these connections, use:   
-`SELECT pg_terminate_backend(pg_stat_activity.pid) FROM pg_stat_activity WHERE pg_stat_activity.datname = 'DB_NAME' AND pid <> pg_backend_pid();`
+3. To prevent the reconnects after dropping them down, use:
+   `UPDATE pg_database SET datallowconn = false WHERE datname = 'DB_NAME';`
+4. To drop these connections, use:
+   `SELECT pg_terminate_backend(pg_stat_activity.pid) FROM pg_stat_activity WHERE pg_stat_activity.datname = 'DB_NAME' AND pid <> pg_backend_pid();`
 
-# How to Clean Mistral Database
+## How to Clean Mistral Database
 
-The below seb-sections provide infromation on how you can clean the mistral database.
+The below sub-sections provide information on how you can clean the Mistral database.
 
-## Full Cleanup
+### Full Cleanup
 
 To perform the full cleanup, use the following SQL commands:
-```
+
+```sql
 DELETE FROM workflow_executions_v2;
 DELETE FROM task_executions_v2;
 DELETE FROM action_executions_v2;
@@ -245,25 +249,25 @@ DELETE FROM action_executions_v2;
 DELETE FROM delayed_calls_v2;
 ```
 
-## Partial Cleanup
+### Partial Cleanup
 
 Sometimes, it is required to delete only old entities. To perform it, use the following command:
 
-```
+```sql
 DELETE FROM workflow_executions_v2 WHERE updated_at<'2022-05-31 11:19:25';
 ```
 
-## Trigger Postgres To Clean Disk Space
+### Trigger Postgres To Clean Disk Space
 
-To ensure that the disc space was cleaned immidiately, you can trigger VACUUM command:
+To ensure that the disk space was cleaned immediately, you can trigger the VACUUM command:
 
-```
+```sql
 VACUUM FULL action_executions_v2;
 VACUUM FULL task_executions_v2;
 VACUUM FULL workflow_executions_v2;
 ```
 
-# Monitoring Alarms Description
+## Monitoring Alarms Description
 
 This section describes the different monitoring alarms in detail.
 
